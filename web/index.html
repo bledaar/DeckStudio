@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>Deck Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">▦</span> Deck Studio</div>
+    <nav class="pages" id="pages"></nav>
+    <button class="ghost" id="addPage" title="Pagina toevoegen">+ Pagina</button>
+    <div class="spacer"></div>
+    <div class="mode" role="tablist">
+      <button id="modeEdit" class="active">✏️ Bewerken</button>
+      <button id="modeTest">▶ Testen</button>
+    </div>
+    <button class="ghost" id="openGallery">🧩 Widgets & knoppen</button>
+    <button class="ghost" id="openSettings">⚙️ Instellingen</button>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="stage-hint" id="stageHint">Klik op een knop om hem aan te passen. Sleep knoppen om ze te verplaatsen.</div>
+      <div class="device">
+        <div class="screen" id="screen">
+          <div class="screen-bg" id="screenBg"></div>
+          <div class="grid" id="grid"></div>
+        </div>
+        <div class="knobs" id="knobs"></div>
+      </div>
+      <div class="page-tools" id="pageTools">
+        <button class="ghost small" id="addSounds">🔊 Geluiden toevoegen</button>
+        <button class="ghost small" id="savePagePreset">💾 Pagina opslaan als preset</button>
+        <button class="ghost small" id="renamePage">Pagina hernoemen</button>
+        <button class="ghost small danger" id="deletePage">Pagina verwijderen</button>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel">
+      <div class="empty" id="panelEmpty">
+        <div class="big">👈</div>
+        <p>Kies een knop op je deck om hem in te stellen.</p>
+      </div>
+      <div id="editor" hidden></div>
+    </aside>
+  </main>
+
+  <!-- Instellingen -->
+  <div class="modal" id="settingsModal" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Instellingen</h2>
+        <button class="ghost" data-close>✕</button>
+      </div>
+      <div class="tabs" id="settingsTabs">
+        <button data-tab="theme" class="active">🎨 Thema</button>
+        <button data-tab="look">🔲 Deck</button>
+        <button data-tab="widgets">🧩 Widgets</button>
+        <button data-tab="presets">💾 Presets</button>
+        <button data-tab="discord">💬 Discord</button>
+        <button data-tab="sound">🔊 Soundboard</button>
+        <button data-tab="knobs">🎛️ Draaiknoppen</button>
+        <button data-tab="shortcut">🖥️ Opstarten & updates</button>
+      </div>
+      <div class="modal-body" id="settingsBody"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Bouwbestanden en Python-omgeving (honderden MB, worden opnieuw gemaakt)
+.venv/
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+
+# Persoonlijke eenmalige scripts (bevatten iemands eigen indeling, apps en links)
+tools/indeling_*.py
+tools/namen_opruimen.py
+
+# Lokale tijdelijke bestanden
+web/__test*.json
+.claude/
+*.log
