@@ -128,9 +128,15 @@ def install(src_dir, reopen_editor=False):
     with open(script, "w", encoding="utf-8-sig") as f:
         f.write(REPLACER + ("\nStart-Process -FilePath (Join-Path $Dest 'DeckStudio.exe')\n" if reopen_editor else ""))
     log = os.path.join(config.DATA_DIR, "log.txt")
-    subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
-                      "-File", script, "-Src", src_dir, "-Dest", dest, "-Log", log],
-                     creationflags=_NO_WINDOW | getattr(subprocess, "DETACHED_PROCESS", 0), close_fds=True)
+    args = ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
+            "-File", script, "-Src", src_dir, "-Dest", dest, "-Log", log]
+    # Geen DETACHED_PROCESS: dan krijgt PowerShell geen console en doet hij stilletjes niets.
+    # BREAKAWAY_FROM_JOB: het script moet blijven draaien als Deck Studio afsluit.
+    base = _NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen(args, creationflags=base | 0x01000000, close_fds=True)   # CREATE_BREAKAWAY_FROM_JOB
+    except OSError:
+        subprocess.Popen(args, creationflags=base, close_fds=True)
     return True
 
 
