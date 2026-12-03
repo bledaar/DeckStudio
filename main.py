@@ -616,7 +616,12 @@ def main():
         w = widgets.weather({"name": "test", "lat": 52.37, "lon": 4.89})   # neutrale testlocatie
         widgets.hw_stats(); time.sleep(2.5)
         custom = {x["id"]: ("ok" if "__error" not in plugins.run(x["id"], {}) else "FOUT") for x in plugins.list_widgets()}
-        print("ZELFTEST", {"app_iconen": icon_ok, "weer": "temp" in w or w.get("error"), "pc": widgets.pc_stats().get("ram"),
+        from core import calendar_feed
+        day = time.strftime("%Y%m%d")
+        calendar_feed._fetch = lambda url: ("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;TZID=Europe/Brussels:"
+                                            f"{day}T235800\r\nSUMMARY:test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").encode()
+        cal = calendar_feed.events(["https://test"], 1)
+        print("ZELFTEST", {"agenda": len(cal["events"]) if not cal["errors"] else cal["errors"],"app_iconen": icon_ok, "weer": "temp" in w or w.get("error"), "pc": widgets.pc_stats().get("ram"),
                            "gpu": widgets.hw_stats().get("gpu_name"), "eigen_widgets": custom,"geluid": audio.HAVE_SOUND, "volume_per_app": audio.HAVE_PYCAW,
                            "nu_aan_het_spelen": media.HAVE_WINRT, "uitgangen": len(audio.list_output_devices()),
                            "titel": media.now_playing().get("title")})
