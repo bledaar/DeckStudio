@@ -14,3 +14,10 @@ tools/namen_opruimen.py
 web/__test*.json
 .claude/
 *.log
+
+.privacy-patterns
+.env
+*.deckstudio
+config.json
+bibliotheek.json
+update.json

@@ -16,6 +16,9 @@ HIDDEN = ["winrt.windows.media.control", "winrt.windows.storage.streams", "winrt
           "pystray", "pystray._win32", "winreg",
           # stdlib-modules die eigen widgets vaak gebruiken
           "random", "statistics", "urllib.request", "csv", "calendar", "zoneinfo", "uuid"]
+# agenda-widget (worden pas binnen een functie geïmporteerd, dus PyInstaller ziet ze niet vanzelf)
+COLLECT = ["icalendar", "recurring_ical_events", "x_wr_timezone", "dateutil", "tzdata"]
+WEB_FILES = ["index.html", "app.js", "style.css"]
 
 
 def build(dist=None, quiet=False):
@@ -24,9 +27,15 @@ def build(dist=None, quiet=False):
     if not os.path.exists(os.path.join(ROOT, "icon.ico")):
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "maak_icoon.py")], check=True)
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", "DeckStudio",
-            "--icon", os.path.join(ROOT, "icon.ico"), "--add-data", f"{os.path.join(ROOT, 'web')};web",
+            "--icon", os.path.join(ROOT, "icon.ico"),
             "--distpath", dist, "--workpath", work, "--specpath", work,
             "--collect-submodules", "pycaw", "--collect-submodules", "comtypes"]
+    # Alleen deze bestanden uit web/ gaan mee (geen testbestanden of andere losse spullen)
+    for f in WEB_FILES:
+        args += ["--add-data", f"{os.path.join(ROOT, 'web', f)};web"]
+    for pkg in COLLECT:
+        args += ["--collect-submodules", pkg]
+    args += ["--collect-data", "tzdata", "--collect-data", "icalendar"]
     for h in HIDDEN:
         args += ["--hidden-import", h]
     args.append(os.path.join(ROOT, "main.py"))

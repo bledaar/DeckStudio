@@ -55,7 +55,8 @@ def list_start_apps(refresh=False):
 
 def open_target(target, with_program=None):
     """Opent een website, bestand, programma of Startmenu-app."""
-    target = (target or "").strip()
+    target = os.path.expandvars((target or "").strip())   # %USERPROFILE% uit gedeelde setups
+    with_program = os.path.expandvars(with_program) if with_program else with_program
     if not target:
         raise RuntimeError("Niets ingevuld om te openen")
     if with_program:

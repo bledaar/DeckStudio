@@ -13,7 +13,7 @@ import shutil
 import sys
 import zipfile
 
-from . import config, plugins, presets
+from . import config, plugins, presets, privacy
 
 SETUP_EXT = ".deckstudio"
 # Dingen die alleen bij jouw pc horen of persoonlijk zijn, gaan niet mee
@@ -50,6 +50,39 @@ Nodig: Windows 10 of 11.
 """
 
 
+def _hide_profile(value):
+    """C:\\Users\\<naam>\\... -> %USERPROFILE%\\... (zo staat je Windows-naam niet in een export,
+    en werkt het pad ook op de pc van je vriend)."""
+    home = os.path.expanduser("~")
+    if isinstance(value, str) and home and home.lower() in value.lower():
+        i = value.lower().index(home.lower())
+        return value[:i] + "%USERPROFILE%" + value[i + len(home):]
+    return value
+
+
+def strip_private_links(cfg):
+    """Persoonlijke dingen gaan nooit mee in een export:
+    agendalinks (geheime links naar iemands agenda), to-do-items, je woonplaats bij
+    weer-widgets en je Windows-gebruikersnaam in paden."""
+    actions = []
+    for page in cfg.get("pages", []):
+        for b in page.get("buttons", []):
+            actions += [b.get("action") or {}, (b.get("action") or {}).get("press") or {}]
+    for k in cfg.get("settings", {}).get("knobs", []) or []:
+        actions += [k, k.get("press") or {}]
+    for a in actions:
+        if a.get("type") == "calendar":
+            a["urls"] = []
+        if a.get("type") == "todo":
+            a["items"] = []
+        if a.get("type") == "weather":
+            a.pop("place", None)
+        for k in ("target", "with"):
+            if k in a:
+                a[k] = _hide_profile(a[k])
+    return cfg
+
+
 def _referenced(cfg):
     """Welke afbeeldingen, geluiden en eigen widgets gebruikt deze setup?"""
     assets_used, widgets_used = set(), set()
@@ -74,11 +107,18 @@ def export_setup(cfg, dest):
     data = copy.deepcopy(cfg)
     for k in PERSONAL:
         data["settings"].pop(k, None)
+    strip_private_links(data)
+    text = json.dumps(data, indent=1, ensure_ascii=False)
+    found = privacy.scan_text("setup", text, privacy.setup_patterns())
+    if found:
+        raise RuntimeError("Niet geëxporteerd: er zit iets persoonlijks in je setup ("
+                           + "; ".join(f.split(": ", 1)[1] for f in found)
+                           + "). Haal het uit je knoppen en probeer opnieuw.")
     assets_used, widgets_used = _referenced(data)
     if not dest.lower().endswith(SETUP_EXT):
         dest += SETUP_EXT
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("setup.json", json.dumps(data, indent=1, ensure_ascii=False))
+        z.writestr("setup.json", text)
         for a in assets_used:
             p = os.path.join(config.ASSET_DIR, os.path.basename(a))
             if os.path.exists(p):
@@ -195,4 +235,9 @@ def make_share_package(dest, src=None):
             for f in files:
                 full = os.path.join(root, f)
                 z.write(full, os.path.join(ZIP_ROOT, os.path.relpath(full, src)))
+    found = privacy.scan_zip(dest)
+    if found:
+        os.remove(dest)
+        raise RuntimeError("Deelpakket niet gemaakt: er zat iets persoonlijks in ("
+                           + "; ".join(found[:3]) + ")")
     return {"path": dest, "size_mb": round(os.path.getsize(dest) / 1024 / 1024, 1)}

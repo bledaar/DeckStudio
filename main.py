@@ -311,6 +311,12 @@ class Api:
         return export.make_share_package(dest)
 
     @safe
+    def calendar_events(self, urls, days=2):
+        """Afspraken uit de agendalinks van een agenda-widget (vandaag + morgen)."""
+        from core import calendar_feed
+        return calendar_feed.events(urls or [], int(days or 2))
+
+    @safe
     def weather_for(self, place):
         """Weer voor één plaats (elke weer-widget kan een eigen plaats hebben)."""
         return widgets.weather(place or self._cfg["settings"].get("weather_place"))

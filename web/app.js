@@ -1,9 +1,10 @@
 /* Deck Studio: de interface.
  * Praat met Python via window.pywebview.api.<functie>(). */
 
-const DISPLAY_TYPES = ["now_playing", "clock", "weather", "pc_stats", "temps", "todo", "custom"];   // tegels die iets tonen
+const DISPLAY_TYPES = ["now_playing", "clock", "weather", "pc_stats", "temps", "todo", "custom", "calendar"];   // tegels die iets tonen
 
 const S = {
+  calBy: {}, calAt: {},
   widgets: {}, lastWeather: 0, customList: [], custom: {}, customAt: {}, weatherBy: {}, weatherAt: {},
   galleryOpen: false, lastTab: null, focusTodo: false,
   cfg: null, assets: {}, actionTypes: {}, knobTypes: {}, toggles: {}, features: {},
@@ -513,6 +514,9 @@ function keyNode(b, i, span = 1, rowsSpan = 1) {
     });
     if (!items.length) list.append(el("div", { class: "w-sub dim" }, "Nog leeg: voeg taken toe bij ✏️ Bewerken"));
     node.append(list);
+  } else if (b.action.type === "calendar") {
+    node.classList.add("widget", "calendar");
+    node.append(calendarView(b));
   } else if (b.action.type === "custom") {
     node.classList.add("widget", "custom");
     const body = el("div", { class: "cw-body" });
@@ -655,6 +659,51 @@ function updateLiveInPlace() {
   });
 }
 
+/* ---------- Agenda-widget */
+const calKey = (b) => (b.action.urls || []).filter(Boolean).join("|");
+const SHORT_DAYS = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+const SHORT_MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function calendarView(b) {
+  const box = el("div", { class: "cal" });
+  const now = new Date();
+  box.append(el("div", { class: "cal-head" },
+    el("b", {}, "📅 Vandaag"),
+    el("span", {}, `${SHORT_DAYS[now.getDay()]} ${now.getDate()} ${SHORT_MONTHS[now.getMonth()]}`)));
+  if (!calKey(b)) {
+    box.append(el("div", { class: "cal-empty" }, "Klik hier (✏️ Bewerken) en plak de iCal-link van je agenda"));
+    return box;
+  }
+  const data = S.calBy[calKey(b)];
+  if (!data) { box.append(el("div", { class: "cal-empty" }, "Agenda laden…")); return box; }
+  const today = now.toDateString();
+  const list = el("div", { class: "cal-list" });
+  const day = (label, evs) => {
+    if (label) list.append(el("div", { class: "cal-day" }, label));
+    if (!evs.length) list.append(el("div", { class: "cal-none" }, label ? "Niks gepland" : "Niks meer gepland vandaag 🎉"));
+    for (const e of evs) {
+      const s = new Date(e.start), en = new Date(e.end);
+      const state = e.allday ? "" : now >= en ? "past" : now >= s ? "now" : "";
+      list.append(el("div", { class: `cal-ev ${state}` },
+        el("div", { class: "cal-time" }, e.allday ? "Hele dag" : `${hhmm(s)}–${hhmm(en)}`),
+        el("div", { class: "cal-body" },
+          el("div", { class: "cal-title" }, state === "now" ? el("span", { class: "cal-pill" }, "NU") : null, e.title),
+          e.location ? el("div", { class: "cal-loc" }, `📍 ${e.location}`) : null)));
+    }
+  };
+  const evs = data.events || [];
+  const todays = evs.filter((e) => new Date(e.start).toDateString() === today || (e.allday && new Date(e.start) <= now && new Date(e.end) > now));
+  day(null, todays);          // voorbije afspraken blijven staan, maar vager
+  if (b.action.tomorrow !== false) {
+    const tmr = new Date(now); tmr.setDate(now.getDate() + 1);
+    day("Morgen", evs.filter((e) => new Date(e.start).toDateString() === tmr.toDateString()));
+  }
+  box.append(list);
+  if (data.errors?.length) box.append(el("div", { class: "cal-err" }, `⚠️ ${data.errors[0]}`));
+  return box;
+}
+
 /* Eigen widget: de template invullen met de gegevens uit data() */
 function renderTemplate(tpl, data) {
   return tpl.replace(/\{(bar|img):(\w+)\}|\{(\w+)\}/g, (m, kind, k1, k2) => {
@@ -699,6 +748,17 @@ async function pollWidgets(force = false) {
         if (r.data.pc) S.widgets.pc = r.data.pc;
         if (r.data.temps) S.widgets.temps = r.data.temps;
       }
+    }
+    // agenda: elke minuut opnieuw tekenen (Python haalt de agenda hoogstens elke 5 min op)
+    for (const i of placed) {
+      const b = btns[i];
+      if (b.action.type !== "calendar" || !calKey(b)) continue;
+      const key = calKey(b);
+      if (!force && S.calBy[key] && Date.now() - (S.calAt[key] || 0) < 60000) continue;
+      S.calAt[key] = Date.now();
+      const r = await window.pywebview.api.calendar_events(b.action.urls.filter(Boolean), 2);
+      S.calBy[key] = r.ok ? r.data : { events: [], errors: [r.error] };
+      rerender = true;
     }
     // weer: per plaats, elke minuut (Python bewaart het 10 minuten)
     const done = new Set();
@@ -1006,6 +1066,45 @@ function todoEditor(b, update) {
   return box;
 }
 
+/* Agenda-widget: iCal-links (privé) en of morgen ook getoond wordt */
+function calendarEditor(b, update) {
+  const a = b.action;
+  a.urls = a.urls || [];
+  const box = el("div", { class: "box" });
+  const refresh = () => { S.calAt = {}; setTimeout(() => pollWidgets(true), 300); };
+  const rows = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
+  a.urls.forEach((u, k) => {
+    const inp = el("input", { type: "password", value: u, placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics" });
+    inp.onchange = () => { update((x) => (x.action.urls[k] = inp.value.trim()), false); refresh(); };
+    rows.append(el("div", { class: "row" }, inp,
+      el("button", { class: "ghost small shrink", title: "Tonen/verbergen", onclick: () => (inp.type = inp.type === "password" ? "text" : "password") }, "👁"),
+      el("button", { class: "ghost small danger shrink", title: "Verwijderen", onclick: () => { update((x) => x.action.urls.splice(k, 1)); refresh(); } }, "✕")));
+  });
+  const nieuw = el("input", { type: "password", placeholder: "Plak hier de iCal-link van je agenda" });
+  const addUrl = () => {
+    const v = nieuw.value.trim(); if (!v) return;
+    if (!/^(https|webcal):\/\//i.test(v)) return toast("Een agendalink begint met https:// of webcal://", "error");
+    update((x) => x.action.urls.push(v)); refresh();
+    toast("📅 Agenda toegevoegd", "ok");
+  };
+  nieuw.addEventListener("keydown", (e) => { if (e.key === "Enter") addUrl(); });
+  add(box,
+    field("📅 Agenda's (iCal-links)", rows,
+      el("div", { class: "row" }, nieuw, el("button", { class: "small shrink", onclick: addUrl }, "Toevoegen"))),
+    el("label", { class: "check" }, el("input", { type: "checkbox", checked: a.tomorrow !== false,
+      onchange: (e) => update((x) => (x.action.tomorrow = e.target.checked)) }), "Ook de afspraken van morgen tonen"),
+    el("div", { class: "help", style: { marginTop: "10px", html: "" }, html: `
+      <b>Waar vind ik de iCal-link?</b>
+      <ol>
+        <li><b>Google Agenda</b> (op de computer): ⚙️ Instellingen → klik links op je agenda → <b>Agenda integreren</b> → kopieer <b>Geheim adres in iCal-indeling</b>.</li>
+        <li><b>Outlook</b>: Instellingen → Agenda → Gedeelde agenda's → <b>Een agenda publiceren</b> → kopieer de <b>ICS</b>-link.</li>
+        <li><b>Apple iCloud</b>: deel de agenda als <b>openbare agenda</b> en kopieer de link.</li>
+      </ol>
+      Je kunt meerdere agenda's toevoegen (bv. privé en school). De link is privé: hij blijft op deze pc, gaat nooit mee in een export of gedeelde setup, en de widget kan alleen lezen.` }),
+    subActionEditor(b, update));
+  return box;
+}
+
 /* Eigen widget: kiezen welke, en zijn instellingen invullen */
 function customEditor(b, update) {
   const a = b.action;
@@ -1059,6 +1158,7 @@ function setActionType(b, type) {
     setTimeout(() => pollWidgets(true), 50);   // meteen gegevens ophalen
   }
   if (type === "todo") { b.action.title = "To-do"; b.action.items = [{ text: "Eerste taak", done: false }]; }
+  if (type === "calendar") { b.action.urls = []; b.action.tomorrow = true; }
   if (type === "custom") { b.action.widget = ""; b.action.settings = {}; }
   if (type === "media") b.action.key = "play_pause";
   if (type === "sound") b.action.volume = 1.0;
@@ -1140,6 +1240,8 @@ function actionFields(b, update) {
       return box;
     case "todo":
       return todoEditor(b, update);
+    case "calendar":
+      return calendarEditor(b, update);
     case "custom":
       return customEditor(b, update);
     case "sound": {
@@ -1658,6 +1760,7 @@ const WIDGET_PRESETS = [
   { type: "pc_stats", span: 2, rows: 2, icon: "💻", name: "CPU, GPU en RAM", desc: "Hoe druk je pc het heeft" },
   { type: "temps", span: 2, rows: 1, icon: "🌡️", name: "Temperaturen", desc: "CPU- en GPU-temperatuur" },
   { type: "todo", span: 2, rows: 2, icon: "✅", name: "To-do-lijstje", desc: "Afvinken met een tik" },
+  { type: "calendar", span: 2, rows: 4, icon: "📅", name: "Agenda vandaag", desc: "Je afspraken van vandaag (Google Agenda, …)" },
 ];
 
 /* '+ Pagina': lege pagina, of een opgeslagen pagina-preset (toevoegen of de huidige vervangen) */

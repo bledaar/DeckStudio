@@ -12,6 +12,7 @@ ACTION_TYPES = {
     "pc_stats": "Widget: CPU, GPU en RAM",
     "temps": "Widget: temperaturen (CPU + GPU)",
     "todo": "Widget: to-do-lijstje",
+    "calendar": "Widget: agenda vandaag",
     "custom": "Widget: eigen widget",
     "sound": "Soundboard-geluid",
     "stop_sounds": "Alle geluiden stoppen",
@@ -23,7 +24,7 @@ ACTION_TYPES = {
 }
 
 
-DISPLAY_TYPES = ("now_playing", "clock", "weather", "pc_stats", "temps", "todo", "custom")   # tegels die iets tonen
+DISPLAY_TYPES = ("now_playing", "clock", "weather", "pc_stats", "temps", "todo", "custom", "calendar")   # tegels die iets tonen
 
 
 def run(action, settings):

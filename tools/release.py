@@ -16,7 +16,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from core import export  # noqa: E402
+from core import export, privacy  # noqa: E402
 from core.version import GITHUB_REPO, VERSION  # noqa: E402
 from tools.build import build  # noqa: E402
 
@@ -37,6 +37,14 @@ def main():
     print("Inpakken…")
     r = export.make_share_package(zpath, src=app)
     print(f"  {r['path']} ({r['size_mb']} MB)")
+    print("Privacycontrole van de zip…")
+    found = privacy.scan_zip(zpath)
+    found += privacy.scan_git(staged=False)
+    if found:
+        print("GESTOPT, er gaat niets online. Persoonlijke gegevens gevonden:")
+        for f in found:
+            print("  -", f)
+        sys.exit(1)
     print("Release maken op GitHub…")
     subprocess.run([gh(), "release", "create", f"v{VERSION}", zpath, "--repo", GITHUB_REPO,
                     "--title", f"Deck Studio {VERSION}", "--notes", notes], check=True)
