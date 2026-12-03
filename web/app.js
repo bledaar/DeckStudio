@@ -1073,10 +1073,12 @@ function calendarEditor(b, update) {
   const box = el("div", { class: "box" });
   const refresh = () => { S.calAt = {}; setTimeout(() => pollWidgets(true), 300); };
   const rows = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
+  const kind = (u) => /google\.com/i.test(u) ? "Google" : /outlook|office365|live\.com/i.test(u) ? "Outlook"
+    : /icloud/i.test(u) ? "iCloud" : "Agenda";
   a.urls.forEach((u, k) => {
     const inp = el("input", { type: "password", value: u, placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics" });
     inp.onchange = () => { update((x) => (x.action.urls[k] = inp.value.trim()), false); refresh(); };
-    rows.append(el("div", { class: "row" }, inp,
+    rows.append(el("div", { class: "row" }, el("span", { class: "shrink", style: { minWidth: "62px", fontSize: "12px", opacity: ".8" } }, kind(u)), inp,
       el("button", { class: "ghost small shrink", title: "Tonen/verbergen", onclick: () => (inp.type = inp.type === "password" ? "text" : "password") }, "👁"),
       el("button", { class: "ghost small danger shrink", title: "Verwijderen", onclick: () => { update((x) => x.action.urls.splice(k, 1)); refresh(); } }, "✕")));
   });
@@ -1084,8 +1086,11 @@ function calendarEditor(b, update) {
   const addUrl = () => {
     const v = nieuw.value.trim(); if (!v) return;
     if (!/^(https|webcal):\/\//i.test(v)) return toast("Een agendalink begint met https:// of webcal://", "error");
-    update((x) => x.action.urls.push(v)); refresh();
-    toast("📅 Agenda toegevoegd", "ok");
+    const norm = (s) => s.trim().replace(/^webcal:/i, "https:").toLowerCase();
+    if (a.urls.some((u) => norm(u) === norm(v))) return toast("Deze agenda staat er al in", "error");
+    if (/\.html?(\?|$)/i.test(v)) return toast("Dit is de HTML-link: kopieer de ICS-link (eindigt op .ics)", "error");
+    update((x) => x.action.urls.push(v)); refresh(); nieuw.value = "";
+    toast(`📅 ${kind(v)}-agenda toegevoegd`, "ok");
   };
   nieuw.addEventListener("keydown", (e) => { if (e.key === "Enter") addUrl(); });
   add(box,
@@ -1097,7 +1102,7 @@ function calendarEditor(b, update) {
       <b>Waar vind ik de iCal-link?</b>
       <ol>
         <li><b>Google Agenda</b> (op de computer): ⚙️ Instellingen → klik links op je agenda → <b>Agenda integreren</b> → kopieer <b>Geheim adres in iCal-indeling</b>.</li>
-        <li><b>Outlook</b>: Instellingen → Agenda → Gedeelde agenda's → <b>Een agenda publiceren</b> → kopieer de <b>ICS</b>-link.</li>
+        <li><b>Outlook</b> (op outlook.com of outlook.office.com): ⚙️ Instellingen → Agenda → Gedeelde agenda's → <b>Een agenda publiceren</b> → kies je agenda en <b>Kan alle details weergeven</b> → Publiceren → kopieer de <b>ICS</b>-link (niet de HTML-link). Nieuwe afspraken kunnen er even over doen voor ze in de link staan.</li>
         <li><b>Apple iCloud</b>: deel de agenda als <b>openbare agenda</b> en kopieer de link.</li>
       </ol>
       Je kunt meerdere agenda's toevoegen (bv. privé en school). De link is privé: hij blijft op deze pc, gaat nooit mee in een export of gedeelde setup, en de widget kan alleen lezen.` }),
