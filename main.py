@@ -10,6 +10,30 @@ import time
 import traceback
 
 
+# ---------------------------------------------------------------- internet-markering
+def _verwijder_internet_markering():
+    """Windows markeert bestanden uit een gedownloade zip als 'van internet'
+    (een verborgen :Zone.Identifier bij elk bestand). Dan weigert .NET
+    Python.Runtime.dll te laden en crasht het venster. Daarom halen we die
+    markering weg bij alle bestanden van de app zelf (niet daarbuiten)."""
+    if not getattr(sys, "frozen", False) or os.name != "nt":
+        return
+    app_dir = os.path.dirname(sys.executable)
+    # snelle check: alleen de hele map doorlopen als er echt markeringen zijn
+    probes = (sys.executable, os.path.join(app_dir, "_internal", "pythonnet", "runtime", "Python.Runtime.dll"))
+    if not any(os.path.exists(p + ":Zone.Identifier") for p in probes):
+        return
+    for root, _dirs, files in os.walk(app_dir):
+        for f in files:
+            try:
+                os.remove(os.path.join(root, f) + ":Zone.Identifier")
+            except OSError:
+                pass
+
+
+_verwijder_internet_markering()
+
+
 # ---------------------------------------------------------------- live updates
 # Staat de broncode (main.py, core/, web/) naast de .exe (zoals op de pc waar hij
 # gemaakt wordt), dan draait de .exe die broncode. Zo werkt een aanpassing meteen,
